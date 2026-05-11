@@ -1,24 +1,148 @@
-# Compiled class file
-*.class
+import java.io.*;
+import java.util.*;
 
-# Log file
-*.log
+public class Schedule {
 
-# BlueJ files
-*.ctxt
+    static class Course {
+        String name;
+        ArrayList<String> slots;
 
-# Mobile Tools for Java (J2ME)
-.mtj.tmp/
+        Course(String name) {
+            this.name = name;
+            this.slots = new ArrayList<>();
+        }
+    }
 
-# Package Files #
-*.jar
-*.war
-*.nar
-*.ear
-*.zip
-*.tar.gz
-*.rar
+    static ArrayList<Course> courses = new ArrayList<>();
+    static int n;
 
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
-hs_err_pid*
-replay_pid*
+    static int[] currentChoice;
+    static int[] bestChoice;
+
+    static int bestCount = -1;
+    static int bestCourseScore = -1;
+    static int bestSlotScore = -1;
+
+    public static void main(String[] args) throws Exception {
+
+        if (args.length != 1) {
+            System.out.println("Usage: java HW2 inputfile");
+            return;
+        }
+
+        /* Read input file */
+        Scanner sc = new Scanner(new File(args[0]));
+        while (sc.hasNextLine()) {
+            String line = sc.nextLine().trim();
+            if (line.isEmpty()) continue;
+
+            String[] parts = line.split("\\s+");
+            Course c = new Course(parts[0]);
+            for (int i = 1; i < parts.length; i++) {
+                c.slots.add(parts[i]);
+            }
+            courses.add(c);
+        }
+        sc.close();
+
+        n = courses.size();
+        currentChoice = new int[n];
+        bestChoice = new int[n];
+        Arrays.fill(currentChoice, -1);
+        Arrays.fill(bestChoice, -1);
+
+        /* Start brute-force search */
+        backtrack(0, new HashSet<>());
+
+        /* Output result */
+        printResult();
+    }
+
+    /*
+     * Recursive brute-force enumeration
+     */
+    static void backtrack(int index, HashSet<String> usedSlots) {
+
+        if (index == n) {
+            evaluate();
+            return;
+        }
+
+        Course c = courses.get(index);
+
+        /* Try each time slot */
+        for (int i = 0; i < c.slots.size(); i++) {
+            String slot = c.slots.get(i);
+            if (!usedSlots.contains(slot)) {
+                currentChoice[index] = i;
+                usedSlots.add(slot);
+
+                backtrack(index + 1, usedSlots);
+
+                usedSlots.remove(slot);
+                currentChoice[index] = -1;
+            }
+        }
+
+        /* Option: skip this course */
+        currentChoice[index] = -1;
+        backtrack(index + 1, usedSlots);
+    }
+
+    /*
+     * Evaluate current schedule against the best found
+     */
+    static void evaluate() {
+        int count = 0;
+        int courseScore = 0;
+        int slotScore = 0;
+
+        for (int i = 0; i < n; i++) {
+            if (currentChoice[i] != -1) {
+                count++;
+                courseScore += (n - i);               // higher preference earlier
+                slotScore += (courses.get(i).slots.size() - currentChoice[i]);
+            }
+        }
+
+        if (count > bestCount ||
+            (count == bestCount && courseScore > bestCourseScore) ||
+            (count == bestCount && courseScore == bestCourseScore && slotScore > bestSlotScore)) {
+
+            bestCount = count;
+            bestCourseScore = courseScore;
+            bestSlotScore = slotScore;
+            System.arraycopy(currentChoice, 0, bestChoice, 0, n);
+        }
+    }
+
+    /*
+     * Print final schedule
+     */
+    static void printResult() {
+
+        System.out.println("---Course schedule---");
+        for (int i = 0; i < n; i++) {
+            if (bestChoice[i] != -1) {
+                System.out.println(courses.get(i).name + " " +
+                        courses.get(i).slots.get(bestChoice[i]));
+            }
+        }
+
+        System.out.println("---Courses with a time conflict---");
+        boolean any = false;
+        for (int i = 0; i < n; i++) {
+            if (bestChoice[i] == -1) {
+                Course c = courses.get(i);
+                for (String s : c.slots) {
+                    System.out.println(c.name + " " + s);
+                    any = true;
+                }
+            }
+        }
+
+        if (!any) {
+            System.out.println("None");
+        }
+    }
+}
